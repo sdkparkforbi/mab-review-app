@@ -1,0 +1,8 @@
+{
+  "name": "mab-review-app",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "mAb causal-graph interpretation review (full version) — static UI + Vercel serverless + MySQL (300 samples)",
+  "dependencies": { "mysql2": "^3.11.4" }
+}

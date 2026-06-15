@@ -1,53 +1,35 @@
-# mAb-GATED Review System
+# mab-review-app (정식형 · Vercel)
 
-mAb 안정성 인과 지식 그래프 해석 리뷰 시스템 (Streamlit 기반).
+mAb 인과그래프의 GPT 해석을 전문가가 검수하는 **정식 리뷰 시스템**.
+DB의 **300개 사전 생성 샘플**(GPT-5-mini 해석)을 읽어, 범주·타깃별로 필터링하며 적절/부적절을 판정합니다.
 
-## 구조
+> 원래 STARG-LEE/mab-review-app(Streamlit)과 같은 기능을, **모든 앱을 Vercel로 통일**하기 위해
+> 정적 프론트엔드 + Vercel 서버리스 함수 + MySQL로 구현했습니다.
 
-- **mab_review_samples** (DB 테이블): 300개 사전 생성된 리뷰 샘플 + GPT-5-mini 해석
-- **mab_review_results** (DB 테이블): 리뷰어 판정 저장
-- **app.py**: Streamlit UI (리뷰어가 사용)
-- **generate_review_samples.py**: 300개 샘플 사전 생성 (OpenAI API 필요, 관리자만 실행)
-
-## 로컬 실행
-
-```bash
-pip install -r requirements.txt
-streamlit run app.py
+## 구성
+```
+mab-review-app/
+├── index.html        # 리뷰어 UI (필터·인과맥락·GPT해석·판정)
+├── dashboard.html    # 📊 적절율·범주별·표·CSV
+├── api/
+│   ├── samples.js    # GET  mab_review_samples (300)
+│   ├── review.js     # POST mab_review_results (INSERT/UPDATE)
+│   └── results.js    # GET  결과 + 샘플 조인
+└── package.json      # mysql2
 ```
 
-## Streamlit Cloud 배포
+## DB 환경변수 (Vercel ▸ Settings ▸ Environment Variables)
+| 변수 | 예시 |
+|---|---|
+| `DB_HOST` | aiforalab.com |
+| `DB_PORT` | 3306 |
+| `DB_USER` / `DB_PASSWORD` | user / •••• |
+| `DB_NAME` | abswitch |
 
-1. 이 폴더를 GitHub 레포에 푸시
-2. https://share.streamlit.io 에서 레포 연결
-3. 배포 — 즉시 공개 URL 생성
+테이블: `mab_review_samples`(sample_id, target_node, target_subcat, record_json, gpt_interpretation),
+`mab_review_results`(review_id, sample_id, reviewer, verdict, feedback, reviewed_at).
 
-## 리뷰어 사용법
+## 배포 (Vercel)
+Import → Settings에 DB 환경변수 입력 → Deploy. 검증 `/`, 대시보드 `/dashboard.html`.
 
-1. 사이드바에 이름 입력
-2. Subcategory / Target 노드 필터 선택 (선택)
-3. 샘플을 보면서 GPT 해석의 적절성 판단
-4. 적절 / 부적절 선택 + 피드백 작성
-5. 저장 & 다음
-
-## DB 테이블 스키마
-
-### mab_review_samples
-```sql
-sample_id           BIGINT PRIMARY KEY
-target_node         VARCHAR(500)
-target_subcat       VARCHAR(50)    -- physical/chemical/biological
-record_json         MEDIUMTEXT     -- {target, neighbors: {category: [...]}}
-gpt_interpretation  MEDIUMTEXT     -- GPT-5-mini 생성 해석
-created_at          TIMESTAMP
-```
-
-### mab_review_results
-```sql
-review_id    BIGINT PRIMARY KEY
-sample_id    BIGINT    -- FK to mab_review_samples
-reviewer     VARCHAR(100)
-verdict      VARCHAR(20)   -- 'appropriate' / 'inappropriate'
-feedback     TEXT
-reviewed_at  TIMESTAMP
-```
+© 2026 GenAIBiC.

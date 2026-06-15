@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>mAb 검증 대시보드 — 정식형</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+:root{--ink:#20303a;--soft:#51626d;--paper:#fbf7ef;--card:#fffdf8;--line:#e8e0d2;
+  --brand:#2f7d8c;--brand-d:#1f5b67;--accent:#e9913f;--pos:#2e9e6b;--neg:#d65a4e;
+  --stab:#d65a8a;--form:#2f9e8f;--str:#4f8fcf;--sans:"Pretendard",-apple-system,"Segoe UI",sans-serif;}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);color:var(--ink);line-height:1.6;
+  background:radial-gradient(1000px 500px at 85% -10%,#fff6e6 0,transparent 60%),var(--paper)}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--soft);font-size:13.5px}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.stat{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 22px rgba(40,50,60,.06)}
+.stat .k{font-size:12px;color:var(--soft)} .stat .v{font-size:28px;font-weight:800;color:var(--brand-d)}
+.stat .v.good{color:var(--pos)} .stat .v.bad{color:var(--neg)}
+.subcards{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 14px}
+.sc{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.sc .t{font-size:13px;font-weight:700} .sc .r{font-size:22px;font-weight:800}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}
+.toolbar input,.toolbar select{font-family:var(--sans);font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.btn{font-family:var(--sans);font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px}
+.btn.primary{background:var(--brand);color:#fff;border:none}
+.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f1ebdd;font-weight:700;position:sticky;top:0}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;color:#fff}
+.tag.good{background:var(--pos)} .tag.bad{background:var(--neg)}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff}
+.chip.physical{background:var(--stab)} .chip.chemical{background:var(--form)} .chip.biological{background:var(--str)}
+.msg{padding:16px;color:var(--soft)} .err{background:#fdeeec;border:1px solid #f4cdc6;color:var(--neg);border-radius:10px;padding:11px 14px;font-size:13px;margin:10px 0}
+.foot{text-align:center;color:var(--soft);font-size:12px;margin-top:24px}
+a{color:var(--brand-d)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>📊 mAb 검증 대시보드 <span class="sub">정식형 · mab_review_results</span></h1></header>
+  <div id="error"></div>
+  <div class="row">
+    <div class="stat"><div class="k">총 판정</div><div class="v" id="s-total">–</div></div>
+    <div class="stat"><div class="k">적절율</div><div class="v" id="s-rate">–</div></div>
+    <div class="stat"><div class="k">적절</div><div class="v good" id="s-good">–</div></div>
+    <div class="stat"><div class="k">부적절</div><div class="v bad" id="s-bad">–</div></div>
+    <div class="stat"><div class="k">리뷰어</div><div class="v" id="s-rev">–</div></div>
+  </div>
+  <div class="subcards" id="subcards"></div>
+  <div class="toolbar">
+    <input id="q" placeholder="검색 (리뷰어·타깃·의견)" />
+    <select id="fv"><option value="all">전체 판정</option><option value="적절">적절</option><option value="부적절">부적절</option></select>
+    <button class="btn primary" id="refresh">↻ 새로고침</button>
+    <button class="btn" id="csv">CSV 내보내기</button>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>시각</th><th>리뷰어</th><th>판정</th><th>타깃</th><th>의견</th></tr></thead>
+    <tbody id="tbody"><tr><td colspan="5" class="msg">불러오는 중…</td></tr></tbody>
+  </table></div>
+  <p class="foot"><a href="index.html">← 검증 앱으로</a> · mab-review-app (정식형)</p>
+</div>
+<script>
+const $=s=>document.querySelector(s); let ALL=[];
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function stats(){
+  const n=ALL.length, good=ALL.filter(r=>r.verdict==='적절').length, rate=n?Math.round(good/n*100):0;
+  $("#s-total").textContent=n; $("#s-rate").textContent=rate+"%"; $("#s-good").textContent=good;
+  $("#s-bad").textContent=n-good; $("#s-rev").textContent=new Set(ALL.map(r=>r.reviewer)).size;
+  const sub={}; ALL.forEach(r=>{const k=r.target_subcat||'?'; sub[k]=sub[k]||{g:0,t:0}; sub[k].t++; if(r.verdict==='적절')sub[k].g++;});
+  $("#subcards").innerHTML=['physical','chemical','biological'].filter(k=>sub[k]).map(k=>{
+    const r=Math.round(sub[k].g/sub[k].t*100); return `<div class="sc"><div class="t"><span class="chip ${k}">${k}</span></div><div class="r">${r}%</div><div class="sub">${sub[k].t}건</div></div>`;}).join("");
+}
+function render(){
+  const q=$("#q").value.trim().toLowerCase(), fv=$("#fv").value;
+  const rows=ALL.filter(r=>{ if(fv!=="all"&&r.verdict!==fv) return false;
+    if(!q) return true; return [r.reviewer,r.target_node,r.feedback].join(" ").toLowerCase().includes(q);});
+  $("#tbody").innerHTML = rows.length? rows.map(r=>`<tr>
+    <td>${esc((r.reviewed_at||'').toString().replace('T',' ').slice(0,16))}</td>
+    <td>${esc(r.reviewer)}</td>
+    <td><span class="tag ${r.verdict==='적절'?'good':'bad'}">${esc(r.verdict)}</span></td>
+    <td>${esc(r.target_node)} ${r.target_subcat?`<span class="chip ${r.target_subcat}">${esc(r.target_subcat)}</span>`:''}</td>
+    <td>${esc(r.feedback)}</td></tr>`).join("") : '<tr><td colspan="5" class="msg">결과 없음</td></tr>';
+}
+async function load(){
+  $("#error").innerHTML=""; $("#tbody").innerHTML='<tr><td colspan="5" class="msg">불러오는 중…</td></tr>';
+  try{ const r=await fetch("/api/results"); const d=await r.json();
+    if(d.error) $("#error").innerHTML=`<div class="err">DB 오류: ${esc(d.error)}</div>`;
+    ALL=d.rows||[]; stats(); render();
+  }catch(e){ $("#error").innerHTML=`<div class="err">API 실패: ${esc(e.message)}</div>`; }
+}
+$("#refresh").onclick=load; $("#q").oninput=render; $("#fv").onchange=render;
+$("#csv").onclick=()=>{ const h=["reviewed_at","reviewer","verdict","target_node","target_subcat","feedback"];
+  const lines=[h.join(",")].concat(ALL.map(r=>h.map(k=>`"${String(r[k]==null?'':r[k]).replace(/"/g,'""')}"`).join(",")));
+  const b=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"}); const a=document.createElement("a");
+  a.href=URL.createObjectURL(b); a.download="mab_review_results.csv"; a.click(); };
+load();
+</script>
+</body>
+</html>
